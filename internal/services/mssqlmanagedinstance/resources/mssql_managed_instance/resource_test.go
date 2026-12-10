@@ -37,6 +37,28 @@ func TestAccMsSqlManagedInstance_basic(t *testing.T) {
 	})
 }
 
+func TestAccMsSqlManagedInstance_administratorPasswordWriteOnly(t *testing.T) {
+	data := acceptance.BuildTestData(t, "azurerm_mssql_managed_instance", "test")
+	r := MsSqlManagedInstanceResource{}
+
+	data.ResourceTest(t, r, []acceptance.TestStep{
+		{
+			Config: r.administratorPasswordWriteOnly(data, "NCC-1701-D", 1),
+			Check: acceptance.ComposeTestCheckFunc(
+				check.That(data.ResourceName).ExistsInAzure(r),
+			),
+		},
+		data.ImportStep("administrator_login_password_wo_version"),
+		{
+			Config: r.administratorPasswordWriteOnly(data, "NCC-1701-E", 2),
+			Check: acceptance.ComposeTestCheckFunc(
+				check.That(data.ResourceName).ExistsInAzure(r),
+			),
+		},
+		data.ImportStep("administrator_login_password_wo_version"),
+	})
+}
+
 func TestAccMsSqlManagedInstance_complete(t *testing.T) {
 	data := acceptance.BuildTestData(t, "azurerm_mssql_managed_instance", "test")
 	r := MsSqlManagedInstanceResource{}
@@ -613,6 +635,42 @@ resource "azurerm_mssql_managed_instance" "test" {
   }
 }
 `, r.template(data, data.Locations.Primary), data.RandomInteger)
+}
+
+func (r MsSqlManagedInstanceResource) administratorPasswordWriteOnly(data acceptance.TestData, password string, version int) string {
+	return fmt.Sprintf(`
+%[1]s
+
+provider "azurerm" {
+  features {
+    resource_group {
+      prevent_deletion_if_contains_resources = false
+    }
+  }
+}
+
+resource "azurerm_mssql_managed_instance" "test" {
+  name                = "acctestsqlserver%[2]d"
+  resource_group_name = azurerm_resource_group.test.name
+  location            = azurerm_resource_group.test.location
+
+  license_type       = "BasePrice"
+  sku_name           = "GP_Gen5"
+  storage_size_in_gb = 32
+  subnet_id          = azurerm_subnet.test.id
+  vcores             = 4
+
+  administrator_login                     = "missadministrator"
+  administrator_login_password_wo         = %[3]q
+  administrator_login_password_wo_version = %[4]d
+
+  depends_on = [
+    azurerm_subnet_network_security_group_association.test,
+    azurerm_subnet_route_table_association.test,
+    time_sleep.wait_for_sql_mi_subnet_settle,
+  ]
+}
+`, r.template(data, data.Locations.Primary), data.RandomInteger, password, version)
 }
 
 func (r MsSqlManagedInstanceResource) complete(data acceptance.TestData) string {
