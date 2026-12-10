@@ -8,6 +8,8 @@ import (
 )
 
 type MsSqlManagedInstanceModel struct {
+	AdministratorLoginPasswordWO        string `tfschema:"administrator_login_password_wo"`
+	AdministratorLoginPasswordWOVersion int    `tfschema:"administrator_login_password_wo_version"`
 	AdministratorLogin                string                              `tfschema:"administrator_login"`
 	AdministratorLoginPassword        string                              `tfschema:"administrator_login_password"`
 	Collation                         string                              `tfschema:"collation"`
